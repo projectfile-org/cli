@@ -2,13 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://projectfile.org/schema/org.projectfile.health.v1.json",
   "title": "org.projectfile.health extension (v1)",
-  "description": "Standalone contract for the value at the org.projectfile.health subtree: how to tell that a running service works. Two signals, each a check: `readiness` (it can take work now; failing it only withholds work) and `liveness` (it is alive at all; failing it means restart it). The project-level pair applies to every `kind: service` artifact in org.projectfile.artifacts, so a shared include can declare an image family’s checks once; `artifacts.<name>` overrides either signal for one artifact. A reader MUST NOT treat a failing readiness check as a reason to restart, and MUST NOT run a liveness check that is absent: no liveness check means the program is trusted to exit on its own when it breaks.",
+  "description": "Standalone contract for the value at the org.projectfile.health subtree: how to tell that a running service works. Two signals, each a check run inside the service: `readiness` (it can take work now; failing it only withholds work) and `liveness` (it is alive at all; failing it means restart it). A third, `answers`, runs outside it: a client proving the service answers on its ports, which a reader runs as a test after a deploy, never as a probe. `stop-timeout` bounds how long a clean stop may take. The project-level pair applies to every `kind: service` artifact in org.projectfile.artifacts, so a shared include can declare an image family’s checks once; `artifacts.<name>` overrides either signal for one artifact. A reader MUST NOT treat a failing readiness check as a reason to restart, and MUST NOT run a liveness check that is absent: no liveness check means the program is trusted to exit on its own when it breaks.",
 
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "readiness": { "$ref": "#/$defs/check" },
     "liveness": { "$ref": "#/$defs/check" },
+    "answers": { "$ref": "#/$defs/client" },
+    "stop-timeout": { "$ref": "#/$defs/stop-timeout" },
     "artifacts": {
       "type": "object",
       "minProperties": 1,
@@ -20,13 +22,20 @@
         "minProperties": 1,
         "properties": {
           "readiness": { "$ref": "#/$defs/check" },
-          "liveness": { "$ref": "#/$defs/check" }
+          "liveness": { "$ref": "#/$defs/check" },
+          "answers": { "$ref": "#/$defs/client" },
+          "stop-timeout": { "$ref": "#/$defs/stop-timeout" }
         }
       }
     }
   },
 
   "$defs": {
+    "stop-timeout": {
+      "type": "string",
+      "pattern": "^PT(?=[0-9])([0-9]+H)?([0-9]+M)?([0-9]+S)?$",
+      "description": "How long the service may take to stop cleanly once asked to, as an ISO 8601 time duration (`PT20S`, `PT2M`). A reader waits at least this long before it kills the service, and SHOULD add a margin of its own on top. Absent => the reader’s own default."
+    },
     "check": {
       "type": "object",
       "additionalProperties": false,
@@ -38,6 +47,20 @@
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 },
           "description": "The program and its arguments, exec form (`[readycheck.d]`). Never a shell string: a reader runs it as given."
+        }
+      }
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "description": "A check run from outside the service, in the service’s own image, once per port the artifact declares. A reader sets `PF_TEST_HOST` (the address the service is reached at), `PF_TEST_PORT`, `PF_TEST_PORT_NAME` and `PF_TEST_PROTOCOL` (the port, its name in org.projectfile.artifacts, and `TCP`, `UDP` or `SCTP`) and passes when the command exits 0 for every port.",
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The program and its arguments, exec form (`[answercheck.d]`). Never a shell string: a reader runs it as given and puts the address in the environment, never in the arguments."
         }
       }
     }

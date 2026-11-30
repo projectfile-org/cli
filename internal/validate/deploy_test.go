@@ -95,7 +95,7 @@ func TestDeployReferencesRefuseEachBrokenName(t *testing.T) {
 		{
 			name: "health override names no artifact",
 			mutate: func(doc map[string]any) {
-				at(doc, "health.artifacts")["wireguard"] = map[string]any{"liveness": map[string]any{"command": []any{"true"}}}
+				at(doc, "health.artifacts")["wireguard"] = map[string]any{"liveness": map[string]any{keyCommand: []any{"true"}}}
 			},
 			want: `org.projectfile.health.artifacts.wireguard: artifact "wireguard" is not declared in org.projectfile.artifacts`,
 		},
@@ -128,8 +128,42 @@ func TestNamespacesRefuseABrokenSubtreeAtItsDocumentPath(t *testing.T) {
 
 func TestNamespacesRefuseAShellStringHealthCheck(t *testing.T) {
 	doc := deployDoc(t)
-	at(doc, "health")["liveness"] = map[string]any{"command": "livecheck.d || exit 1"}
+	at(doc, "health")["liveness"] = map[string]any{keyCommand: "livecheck.d || exit 1"}
 	err := validate.Namespaces(doc)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "/org/projectfile/health/liveness/command")
 }
+
+func TestNamespacesAcceptAnAnswersCheck(t *testing.T) {
+	doc := deployDoc(t)
+	at(doc, "health")["answers"] = map[string]any{keyCommand: []any{"answercheck.d"}}
+	require.NoError(t, validate.Namespaces(doc))
+}
+
+func TestNamespacesRefuseAShellStringAnswersCheck(t *testing.T) {
+	doc := deployDoc(t)
+	at(doc, "health")["answers"] = map[string]any{keyCommand: "nc -z $PF_TEST_HOST $PF_TEST_PORT"}
+	err := validate.Namespaces(doc)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "/org/projectfile/health/answers/command")
+}
+
+func TestNamespacesStopTimeoutIsATimeDuration(t *testing.T) {
+	for _, ok := range []string{"PT0S", "PT2M", "PT1H2M3S"} {
+		doc := deployDoc(t)
+		at(doc, "health")[keyStopTimeout] = ok
+		require.NoError(t, validate.Namespaces(doc), ok)
+	}
+	for _, bad := range []string{"P1D", "PT", "20s"} {
+		doc := deployDoc(t)
+		at(doc, "health")[keyStopTimeout] = bad
+		err := validate.Namespaces(doc)
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "/org/projectfile/health/stop-timeout")
+	}
+}
+
+const keyStopTimeout = "stop-timeout"
+
+// keyCommand is the field every health check carries.
+const keyCommand = "command"
