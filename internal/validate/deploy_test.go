@@ -49,25 +49,25 @@ func TestDeployReferencesRefuseEachBrokenName(t *testing.T) {
 	}{
 		{
 			name:   "runs names no artifact",
-			mutate: func(doc map[string]any) { at(doc, "deploy.cache")["runs"] = "redis" },
-			want:   `org.projectfile.deploy.cache.runs: artifact "redis" is not declared in org.projectfile.artifacts`,
+			mutate: func(doc map[string]any) { at(doc, "deploy.default.cache")["runs"] = "redis" },
+			want:   `org.projectfile.deploy.default.cache.runs: artifact "redis" is not declared in org.projectfile.artifacts`,
 		},
 		{
 			name: "runs names an artifact with no ports that is not a service",
 			mutate: func(doc map[string]any) {
 				at(doc, "artifacts.forgejo-prune")["kind"] = "image"
 			},
-			want: `org.projectfile.deploy.prune.runs: artifact "forgejo-prune" has no ports and is not kind: service`,
+			want: `org.projectfile.deploy.default.prune.runs: artifact "forgejo-prune" has no ports and is not kind: service`,
 		},
 		{
 			name:   "offer names no port",
-			mutate: func(doc map[string]any) { at(doc, "deploy.cache.offers.resp")["port"] = "redis" },
-			want:   `org.projectfile.deploy.cache.offers.resp.port: artifact "valkey" has no port named "redis"`,
+			mutate: func(doc map[string]any) { at(doc, "deploy.default.cache.offers.resp")["port"] = "redis" },
+			want:   `org.projectfile.deploy.default.cache.offers.resp.port: artifact "valkey" has no port named "redis"`,
 		},
 		{
 			name:   "public name on a port that speaks no http",
-			mutate: func(doc map[string]any) { at(doc, "deploy.forge.offers.git")["at"] = "ssh.example.org" },
-			want:   `org.projectfile.deploy.forge.offers.git.at: port "ssh" of artifact "forgejo" speaks "ssh", a public name needs speaks: http`,
+			mutate: func(doc map[string]any) { at(doc, "deploy.default.forge.offers.git")["at"] = "ssh.example.org" },
+			want:   `org.projectfile.deploy.default.forge.offers.git.at: port "ssh" of artifact "forgejo" speaks "ssh", a public name needs speaks: http`,
 		},
 		{
 			name: "public name on a port that says nothing about what it speaks",
@@ -75,22 +75,22 @@ func TestDeployReferencesRefuseEachBrokenName(t *testing.T) {
 				ports := at(doc, "artifacts.website")["ports"].([]any)
 				delete(ports[0].(map[string]any), "speaks")
 			},
-			want: `org.projectfile.deploy.site.offers.web.at: port "http" of artifact "website" speaks "", a public name needs speaks: http`,
+			want: `org.projectfile.deploy.default.site.offers.web.at: port "http" of artifact "website" speaks "", a public name needs speaks: http`,
 		},
 		{
 			name:   "need names no unit",
-			mutate: func(doc map[string]any) { at(doc, "deploy.forge.needs")["speed"] = "unit:memcached" },
-			want:   `org.projectfile.deploy.forge.needs.speed: unit "memcached" is not declared in org.projectfile.deploy`,
+			mutate: func(doc map[string]any) { at(doc, "deploy.default.forge.needs")["speed"] = "unit:memcached" },
+			want:   `org.projectfile.deploy.default.forge.needs.speed: unit "memcached" is not declared in org.projectfile.deploy`,
 		},
 		{
 			name:   "object need names no unit",
-			mutate: func(doc map[string]any) { at(doc, "deploy.forge.needs.records")["is"] = "unit:mysql" },
-			want:   `org.projectfile.deploy.forge.needs.records: unit "mysql" is not declared in org.projectfile.deploy`,
+			mutate: func(doc map[string]any) { at(doc, "deploy.default.forge.needs.records")["is"] = "unit:mysql" },
+			want:   `org.projectfile.deploy.default.forge.needs.records: unit "mysql" is not declared in org.projectfile.deploy`,
 		},
 		{
 			name:   "fill names no setting",
-			mutate: func(doc map[string]any) { at(doc, "deploy.forge.needs.records.fills")["host"] = "db-hostname" },
-			want:   `org.projectfile.deploy.forge.needs.records.fills.host: artifact "forgejo" has no setting "db-hostname"`,
+			mutate: func(doc map[string]any) { at(doc, "deploy.default.forge.needs.records.fills")["host"] = "db-hostname" },
+			want:   `org.projectfile.deploy.default.forge.needs.records.fills.host: artifact "forgejo" has no setting "db-hostname"`,
 		},
 		{
 			name: "health override names no artifact",
@@ -120,10 +120,10 @@ func TestDeployReferencesIgnoreADocumentWithoutDeploy(t *testing.T) {
 
 func TestNamespacesRefuseABrokenSubtreeAtItsDocumentPath(t *testing.T) {
 	doc := deployDoc(t)
-	at(doc, "deploy.prune")["shape"] = "cron"
+	at(doc, "deploy.default.prune")["shape"] = "cron"
 	err := validate.Namespaces(doc)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "/org/projectfile/deploy/prune/shape")
+	assert.Contains(t, err.Error(), "/org/projectfile/deploy/default/prune/shape")
 }
 
 func TestNamespacesRefuseAShellStringHealthCheck(t *testing.T) {
@@ -167,3 +167,67 @@ const keyStopTimeout = "stop-timeout"
 
 // keyCommand is the field every health check carries.
 const keyCommand = "command"
+
+func TestConfigurationsMergeEachOverlayOverDefault(t *testing.T) {
+	configurations := validate.Configurations(at(deployDoc(t), "deploy"))
+	require.Len(t, configurations, 2)
+	assert.Len(t, configurations["default"], 7)
+	dev := configurations["dev"]
+	assert.Equal(t, "medium", dev["forge"].(map[string]any)["size"])
+	assert.Equal(t, "forgejo", dev["forge"].(map[string]any)["runs"])
+	assert.NotContains(t, dev, "prune")
+	assert.NotContains(t, dev, "tunnel")
+	assert.Equal(t, "large", configurations["default"]["forge"].(map[string]any)["size"])
+}
+
+func TestConfigurationsRenderAnEmptyOverlayAsDefault(t *testing.T) {
+	deploy := at(deployDoc(t), "deploy")
+	deploy["ci"] = nil
+	assert.Equal(t, validate.Configurations(deploy)["default"], validate.Configurations(deploy)["ci"])
+}
+
+func TestDeployReferencesNameTheOverlayThatBreaksOne(t *testing.T) {
+	doc := deployDoc(t)
+	at(doc, "deploy.dev")["cache"] = nil
+	assert.Equal(t, []string{
+		`org.projectfile.deploy.dev.forge.needs.speed: unit "cache" is not declared in org.projectfile.deploy`,
+	}, validate.DeployReferences(doc))
+}
+
+func TestDeployReferencesReportAnInheritedBreakOnce(t *testing.T) {
+	doc := deployDoc(t)
+	at(doc, "deploy.default.site")["runs"] = "nginx"
+	assert.Equal(t, []string{
+		`org.projectfile.deploy.default.site.runs: artifact "nginx" is not declared in org.projectfile.artifacts`,
+	}, validate.DeployReferences(doc))
+}
+
+func TestDeployOverlaysPassTheSpecificationFixture(t *testing.T) {
+	require.NoError(t, validate.DeployOverlays(deployDoc(t)))
+}
+
+func TestDeployOverlaysRefuseAMergedResultAtItsOverlayPath(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		overlay map[string]any
+		want    string
+	}{
+		{"bad value", map[string]any{"forge": map[string]any{"shape": "cron"}}, "/org/projectfile/deploy/dev/forge/shape"},
+		{"new unit missing runs", map[string]any{"extra": map[string]any{"shape": "once"}}, "/org/projectfile/deploy/dev/extra"},
+		{"schedule without cadence", map[string]any{"prune": map[string]any{"every": nil}}, "/org/projectfile/deploy/dev/prune"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := deployDoc(t)
+			at(doc, "deploy")["dev"] = tc.overlay
+			err := validate.DeployOverlays(doc)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+}
+
+func TestDeployOverlaysSkipADocumentWithoutDefault(t *testing.T) {
+	doc := deployDoc(t)
+	delete(at(doc, "deploy"), "default")
+	require.NoError(t, validate.DeployOverlays(doc))
+}

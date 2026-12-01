@@ -7,6 +7,7 @@ package cmd
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -98,6 +99,14 @@ var validateCmd = &cobra.Command{
 			}
 			violations = append(violations, flattenViolations(ve)...)
 		}
+		overlayErr := validate.DeployOverlays(raw)
+		if overlayErr != nil {
+			ve, ok := validate.AsValidationError(overlayErr)
+			if !ok {
+				return fmt.Errorf("validate %s: %w", path, overlayErr)
+			}
+			violations = append(violations, newOverlayViolations(flattenViolations(ve), violations)...)
+		}
 
 		// Schema violations print as a flat list of "location: reason" lines so
 		// the output is grep-friendly and stable across schema-library upgrades
@@ -147,7 +156,7 @@ var validateCmd = &cobra.Command{
 			return errValidation(fmt.Sprintf("schema validation failed; %d redundant include(s)", len(redundant)))
 		case schemaErr != nil:
 			return errValidation("schema validation failed")
-		case namespaceErr != nil:
+		case namespaceErr != nil, overlayErr != nil:
 			return errValidation("extension schema validation failed")
 		case len(references) > 0:
 			return errValidation(fmt.Sprintf("%d deploy or health reference(s) name nothing declared", len(references)))
@@ -247,6 +256,26 @@ func repositoriesOriginViolation(raw map[string]any) (string, bool) {
 	}
 	return fmt.Sprintf("repositories: %d entries, %d marked role: origin, exactly one required. URLs: %s",
 		len(list), origins, strings.Join(urls, " ")), true
+}
+
+// overlayPath matches the configuration segment of a deploy location.
+var overlayPath = regexp.MustCompile(`/org/projectfile/deploy/[^/']+`)
+
+// newOverlayViolations drops each overlay violation whose default counterpart is already reported.
+func newOverlayViolations(lines, reported []string) []string {
+	seen := map[string]bool{}
+	for _, line := range reported {
+		seen[line] = true
+	}
+	var out []string
+	for _, line := range lines {
+		inherited := seen[overlayPath.ReplaceAllString(line, "/org/projectfile/deploy/default")]
+		genlog.Debug("deploy overlay violation", "violation", line, "inherited", inherited)
+		if !inherited {
+			out = append(out, line)
+		}
+	}
+	return out
 }
 
 // flattenViolations walks the ValidationError tree depth-first and returns

@@ -32,8 +32,8 @@ func TestCompileSchemasReportsABrokenEmbed(t *testing.T) {
 func TestCompileSchemasAcceptsTheEmbeddedSet(t *testing.T) {
 	got, err := compileSchemas(schemaBytes, fragmentSchemaBytes)
 	require.NoError(t, err)
-	assert.Len(t, got, 5)
-	for _, url := range []string{SchemaURL, FragmentSchemaURL, NamespacesURL, schemaBase + "org.projectfile.deploy.v1.json", schemaBase + "org.projectfile.health.v1.json"} {
+	assert.Len(t, got, 6)
+	for _, url := range []string{SchemaURL, FragmentSchemaURL, NamespacesURL, ConfigurationsURL, schemaBase + "org.projectfile.deploy.v1.json", schemaBase + "org.projectfile.health.v1.json"} {
 		assert.NotNil(t, got[url], url)
 	}
 }

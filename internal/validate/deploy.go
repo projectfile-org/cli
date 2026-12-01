@@ -10,19 +10,83 @@ import (
 	"strings"
 
 	"kiota.ch/projectfile/core/v2/pkg/genlog"
+	"kiota.ch/projectfile/core/v2/pkg/mergepatch"
 )
 
 // unitPrefix marks a need that names another unit of the same deployment.
 const unitPrefix = "unit:"
 
+// defaultConfiguration names the base configuration every other one overlays.
+const defaultConfiguration = "default"
+
 // DeployReferences reports every org.projectfile.deploy and org.projectfile.health name that resolves to nothing.
 func DeployReferences(doc map[string]any) []string {
 	projectfile, _ := child(child(doc, "org"), "projectfile").(map[string]any)
 	artifacts, _ := projectfile["artifacts"].(map[string]any)
-	units, _ := projectfile["deploy"].(map[string]any)
+	deploy, _ := projectfile["deploy"].(map[string]any)
+	configurations := Configurations(deploy)
+	inherited := map[string]bool{}
+	for _, line := range unitReferences(artifacts, configurations[defaultConfiguration]) {
+		inherited[line] = true
+	}
+	var out []string
+	for _, name := range sortedKeys(configurations) {
+		for _, line := range unitReferences(artifacts, configurations[name]) {
+			skip := name != defaultConfiguration && inherited[line]
+			genlog.Debug("deploy reference finding", "configuration", name, "finding", line, "inherited", skip)
+			if !skip {
+				out = append(out, "org.projectfile.deploy."+name+"."+line)
+			}
+		}
+	}
+	health, _ := projectfile["health"].(map[string]any)
+	overrides, _ := health["artifacts"].(map[string]any)
+	for _, name := range sortedKeys(overrides) {
+		if _, ok := artifacts[name]; !ok {
+			out = append(out, fmt.Sprintf("org.projectfile.health.artifacts.%s: artifact %q is not declared in org.projectfile.artifacts", name, name))
+		}
+	}
+	return out
+}
+
+// Configurations returns each configuration of deploy by name, every overlay merged over default per RFC 7386.
+func Configurations(deploy map[string]any) map[string]map[string]any {
+	base, _ := deploy[defaultConfiguration].(map[string]any)
+	out := map[string]map[string]any{}
+	for name, overlay := range deploy {
+		merged := base
+		if name != defaultConfiguration && overlay != nil {
+			merged, _ = mergepatch.Apply(base, overlay).(map[string]any)
+		}
+		genlog.Debug("deploy configuration expanded", "configuration", name, "units", len(merged))
+		out[name] = merged
+	}
+	return out
+}
+
+// DeployOverlays checks every configuration but default after its merge over default, at its own document path.
+func DeployOverlays(doc map[string]any) error {
+	projectfile, _ := child(child(doc, "org"), "projectfile").(map[string]any)
+	deploy, _ := projectfile["deploy"].(map[string]any)
+	if _, ok := deploy[defaultConfiguration].(map[string]any); !ok {
+		genlog.Debug("deploy overlays skipped", "reason", "no default configuration", "configurations", len(deploy))
+		return nil
+	}
+	overlays := map[string]any{}
+	for name, units := range Configurations(deploy) {
+		if name != defaultConfiguration {
+			overlays[name] = units
+		}
+	}
+	genlog.Debug("deploy overlays checked", "overlays", len(overlays))
+	wrapped := map[string]any{"org": map[string]any{"projectfile": map[string]any{"deploy": overlays}}}
+	return validateAgainst(ConfigurationsURL, wrapped)
+}
+
+// unitReferences reports each unresolved name of one configuration, located from its unit.
+func unitReferences(artifacts, units map[string]any) []string {
 	var out []string
 	for _, unit := range sortedKeys(units) {
-		at := "org.projectfile.deploy." + unit
 		body, _ := units[unit].(map[string]any)
 		runs, _ := body["runs"].(string)
 		artifact, declared := artifacts[runs].(map[string]any)
@@ -31,20 +95,13 @@ func DeployReferences(doc map[string]any) []string {
 		case runs == "":
 			continue
 		case !declared:
-			out = append(out, fmt.Sprintf("%s.runs: artifact %q is not declared in org.projectfile.artifacts", at, runs))
+			out = append(out, fmt.Sprintf("%s.runs: artifact %q is not declared in org.projectfile.artifacts", unit, runs))
 			continue
 		case !runnable(artifact):
-			out = append(out, fmt.Sprintf("%s.runs: artifact %q has no ports and is not kind: service", at, runs))
+			out = append(out, fmt.Sprintf("%s.runs: artifact %q has no ports and is not kind: service", unit, runs))
 		}
-		out = append(out, offerReferences(at, runs, artifact, body)...)
-		out = append(out, needReferences(at, runs, artifact, units, body)...)
-	}
-	health, _ := projectfile["health"].(map[string]any)
-	overrides, _ := health["artifacts"].(map[string]any)
-	for _, name := range sortedKeys(overrides) {
-		if _, ok := artifacts[name]; !ok {
-			out = append(out, fmt.Sprintf("org.projectfile.health.artifacts.%s: artifact %q is not declared in org.projectfile.artifacts", name, name))
-		}
+		out = append(out, offerReferences(unit, runs, artifact, body)...)
+		out = append(out, needReferences(unit, runs, artifact, units, body)...)
 	}
 	return out
 }
@@ -117,7 +174,8 @@ func needReferences(at, runs string, artifact, units, unit map[string]any) []str
 	return out
 }
 
-func sortedKeys(m map[string]any) []string {
+// sortedKeys returns the keys of m in order.
+func sortedKeys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)

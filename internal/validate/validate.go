@@ -45,6 +45,13 @@ const schemaBase = "https://projectfile.org/schema/"
 // NamespacesURL keys the generated schema that applies each standalone schema at its own subtree.
 const NamespacesURL = "urn:projectfile:cli:namespaces"
 
+// ConfigurationsURL keys the generated schema that checks each merged deploy configuration at its own path.
+const ConfigurationsURL = "urn:projectfile:cli:deploy-configurations"
+
+// configurationsSchema places the deploy configuration definition under every key of org.projectfile.deploy.
+const configurationsSchema = `{"properties":{"org":{"properties":{"projectfile":{"properties":{"deploy":{` +
+	`"additionalProperties":{"$ref":"` + schemaBase + `org.projectfile.deploy.v1.json#/$defs/configuration"}}}}}}}}`
+
 // compileOnce guards the one-shot schema compile — the schemas are constant
 // per binary, and re-parsing them on every Validate call would be wasteful.
 var (
@@ -73,6 +80,7 @@ func compileSchemas(schema, fragment []byte) (map[string]*jsonschema.Schema, err
 		return nil, err
 	}
 	resources[NamespacesURL] = wrapper
+	resources[ConfigurationsURL] = []byte(configurationsSchema)
 	for id, data := range resources {
 		raw, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 		if err != nil {

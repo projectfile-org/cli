@@ -64,9 +64,14 @@ func TestValidateRejectsUndeclaredArtifactExclude(t *testing.T) {
 
 // deployDocument is a valid document whose one unit runs the artifact named by runs, in the given shape.
 func deployDocument(runs, shape string) string {
+	return deployOverlayDocument(runs, shape, "")
+}
+
+// deployOverlayDocument is deployDocument with overlay appended as further deploy configurations.
+func deployOverlayDocument(runs, shape, overlay string) string {
 	return "$schema: https://projectfile.org/schema/v1.json\nidentity:\n  namespace: org.example\n  name: demo\n" +
 		"org:\n  projectfile:\n    artifacts:\n      app:\n        kind: service\n        ports: [{port: 8080, name: http, speaks: http}]\n" +
-		"    deploy:\n      web:\n        runs: " + runs + "\n        shape: " + shape + "\n        offers:\n          site: {port: http, to: everyone, at: example.org}\n"
+		"    deploy:\n      default:\n        web:\n          runs: " + runs + "\n          shape: " + shape + "\n          offers:\n            site: {port: http, to: everyone, at: example.org}\n" + overlay
 }
 
 func TestValidateAcceptsResolvedDeploy(t *testing.T) {
@@ -85,7 +90,7 @@ func TestValidateRejectsUnresolvedDeployReference(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "deploy or health reference") {
 		t.Fatalf("got %v, want the reference failure", err)
 	}
-	if !strings.Contains(out, `org.projectfile.deploy.web.runs: artifact "api" is not declared`) {
+	if !strings.Contains(out, `org.projectfile.deploy.default.web.runs: artifact "api" is not declared`) {
 		t.Fatalf("got %q, want the unit, field and missing name", out)
 	}
 }
@@ -97,8 +102,29 @@ func TestValidateRejectsDeploySchemaViolation(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "extension schema") {
 		t.Fatalf("got %v, want the extension schema failure", err)
 	}
-	if !strings.Contains(out, "/org/projectfile/deploy/web/shape") {
+	if !strings.Contains(out, "/org/projectfile/deploy/default/web/shape") {
 		t.Fatalf("got %q, want the violating field located", out)
+	}
+}
+
+func TestValidateRejectsAnOverlayOnlyAfterItsMerge(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "projectfile.yaml", deployOverlayDocument("app", "scalable", "      dev:\n        web: {shape: deployment}\n"))
+	out, err := runValidateCmd(t, dir)
+	if err == nil || !strings.Contains(err.Error(), "extension schema") {
+		t.Fatalf("got %v, want the extension schema failure", err)
+	}
+	if !strings.Contains(out, "/org/projectfile/deploy/dev/web/shape") {
+		t.Fatalf("got %q, want the overlay field located", out)
+	}
+}
+
+func TestValidateReportsAnInheritedViolationOnce(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "projectfile.yaml", deployOverlayDocument("app", "deployment", "      dev: {}\n"))
+	out, _ := runValidateCmd(t, dir)
+	if !strings.Contains(out, "(1 violation)") || strings.Contains(out, "/deploy/dev/") {
+		t.Fatalf("got %q, want the default violation alone", out)
 	}
 }
 
