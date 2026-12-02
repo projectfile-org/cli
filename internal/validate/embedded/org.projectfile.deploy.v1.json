@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://projectfile.org/schema/org.projectfile.deploy.v1.json",
   "title": "org.projectfile.deploy extension (v1)",
-  "description": "Standalone contract for the value at the org.projectfile.deploy subtree: what a project needs in order to run well, stated as intent and never as mechanism. Each key is a CONFIGURATION, one way to run the project. `default` is the base, a map of units by name; every other key (`example`, `dev`, `ci`, `production`) is an RFC 7386 merge patch over it: maps merge, a list or scalar replaces, `null` deletes, so a configuration may override anything. A reader renders each configuration but `default` on its own, and the merged result MUST validate as a configuration. Without `default` the other keys declare nothing and render nothing, so a shared include may name configurations for every project that declares one. A unit is one running part of the project, pointing at a service artifact in org.projectfile.artifacts that already says what runs, what it listens on and what it must be given. No field names a platform: a reader (a compose file generator, a Helm chart generator, a cloud template, a written runbook) translates each intent into its own terms, and a reader that cannot honour an intent MUST fail naming the configuration, the unit, the field and itself, never drop it silently. How healthy a unit is comes from org.projectfile.health, not from here.",
+  "description": "Standalone contract for the value at the org.projectfile.deploy subtree: what a project needs in order to run well, stated as intent and never as mechanism. Each key is a CONFIGURATION, one way to run the project. `default` is the base, a map of units by name; every other key (`example`, `dev`, `ci`, `production`) is an RFC 7386 merge patch over it: maps merge, a list or scalar replaces, `null` deletes, so a configuration may override anything. A reader renders each configuration but `default` on its own, and the merged result MUST validate as a configuration. Without `default` the other keys declare nothing and render nothing, so a shared include may name configurations for every project that declares one. A unit is one running part of the project, pointing at a service artifact in org.projectfile.artifacts, or at another project by its coordinates, that already says what runs, what it listens on and what it must be given. No field names a platform: a reader (a compose file generator, a Helm chart generator, a cloud template, a written runbook) translates each intent into its own terms, and a reader that cannot honour an intent MUST fail naming the configuration, the unit, the field and itself, never drop it silently. How healthy a unit is comes from org.projectfile.health, not from here.",
 
   "type": "object",
   "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
@@ -11,6 +11,12 @@
 
   "$defs": {
     "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+
+    "coordinates": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+/[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+      "description": "Another project’s coordinates as one string, `<identity.namespace>/<identity.name>` (`me.dbuho.f5m/i2p`)."
+    },
 
     "duration": {
       "type": "string",
@@ -38,8 +44,8 @@
       "description": "One running part of the project.",
       "properties": {
         "runs": {
-          "$ref": "#/$defs/name",
-          "description": "The name of the artifact this unit runs, a key of org.projectfile.artifacts. The artifact owns its image, ports, secrets and settings; the unit repeats none of them."
+          "oneOf": [{ "$ref": "#/$defs/name" }, { "$ref": "#/$defs/coordinates" }],
+          "description": "What this unit runs: a key of org.projectfile.artifacts, or another project’s coordinates (`me.dbuho.f5m/i2p`) for its only service or image artifact. The artifact owns its image, ports, secrets and settings, in whichever projectfile declares it; the unit repeats none of them. A reader that cannot resolve the coordinates, or finds more than one such artifact there, MUST fail."
         },
         "shape": {
           "enum": ["singleton", "scalable", "per-machine", "scheduled", "once"],
@@ -150,7 +156,7 @@
     "capability": {
       "type": "string",
       "pattern": "^(unit:[a-z0-9][a-z0-9-]*|[a-z][a-z0-9-]*)$",
-      "description": "What kind of thing is needed, never which product. Open vocabulary; the first set: `relational-database`, `key-value-cache`, `object-store`, `message-queue`, `internet` (may call out at all). `unit:<name>` names another unit of the same deployment."
+      "description": "What kind of thing is needed, never which product. Open vocabulary; the first set: `relational-database`, `key-value-cache`, `object-store`, `message-queue`, `internet` (may call out at all). `unit:<name>` names another unit of the same deployment. A reader MAY meet a capability by running a provider of its own choosing; which product provides it is that reader’s option, never declared here."
     },
 
     "need": {
