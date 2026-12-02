@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://projectfile.org/schema/org.projectfile.deploy.v1.json",
   "title": "org.projectfile.deploy extension (v1)",
-  "description": "Standalone contract for the value at the org.projectfile.deploy subtree: what a project needs in order to run well, stated as intent and never as mechanism. Each key is a UNIT, one running part of the project, pointing at a service artifact in org.projectfile.artifacts that already says what runs, what it listens on and what it must be given. No field names a platform: a reader (a compose file generator, a Helm chart generator, a cloud template, a written runbook) translates each intent into its own terms, and a reader that cannot honour an intent MUST fail naming the unit, the field and itself, never drop it silently. How healthy a unit is comes from org.projectfile.health, not from here.",
+  "description": "Standalone contract for the value at the org.projectfile.deploy subtree: what a project needs in order to run well, stated as intent and never as mechanism. Each key is a CONFIGURATION, one way to run the project. `default` is the base, a map of units by name; every other key (`example`, `dev`, `ci`, `production`) is an RFC 7386 merge patch over it: maps merge, a list or scalar replaces, `null` deletes, so a configuration may override anything. A reader renders each configuration but `default` on its own, and the merged result MUST validate as a configuration. Without `default` the other keys declare nothing and render nothing, so a shared include may name configurations for every project that declares one. A unit is one running part of the project, pointing at a service artifact in org.projectfile.artifacts that already says what runs, what it listens on and what it must be given. No field names a platform: a reader (a compose file generator, a Helm chart generator, a cloud template, a written runbook) translates each intent into its own terms, and a reader that cannot honour an intent MUST fail naming the configuration, the unit, the field and itself, never drop it silently. How healthy a unit is comes from org.projectfile.health, not from here.",
 
   "type": "object",
-  "minProperties": 1,
   "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
-  "additionalProperties": { "$ref": "#/$defs/unit" },
+  "properties": { "default": { "$ref": "#/$defs/configuration" } },
+  "additionalProperties": { "$ref": "#/$defs/overlay" },
 
   "$defs": {
     "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
@@ -16,6 +16,19 @@
       "type": "string",
       "pattern": "^P(?!$)([0-9]+Y)?([0-9]+M)?([0-9]+W)?([0-9]+D)?(T(?=[0-9])([0-9]+H)?([0-9]+M)?([0-9]+S)?)?$",
       "description": "An ISO 8601 duration (`PT1H`, `P1D`, `P1Y`)."
+    },
+
+    "configuration": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/unit" },
+      "description": "One way to run the project: its running parts, by unit name."
+    },
+
+    "overlay": {
+      "type": ["object", "null"],
+      "description": "An RFC 7386 merge patch over `default`; empty or `null` renders `default` unchanged under this configuration’s name. Its fields are checked after the merge, against `configuration`."
     },
 
     "unit": {

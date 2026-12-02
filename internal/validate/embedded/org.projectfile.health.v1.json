@@ -2,11 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://projectfile.org/schema/org.projectfile.health.v1.json",
   "title": "org.projectfile.health extension (v1)",
-  "description": "Standalone contract for the value at the org.projectfile.health subtree: how to tell that a running service works. Two signals, each a check run inside the service: `readiness` (it can take work now; failing it only withholds work) and `liveness` (it is alive at all; failing it means restart it). A third, `answers`, runs outside it: a client proving the service answers on its ports, which a reader runs as a test after a deploy, never as a probe. `stop-timeout` bounds how long a clean stop may take. The project-level pair applies to every `kind: service` artifact in org.projectfile.artifacts, so a shared include can declare an image family’s checks once; `artifacts.<name>` overrides either signal for one artifact. A reader MUST NOT treat a failing readiness check as a reason to restart, and MUST NOT run a liveness check that is absent: no liveness check means the program is trusted to exit on its own when it breaks.",
+  "description": "Standalone contract for the value at the org.projectfile.health subtree: how to tell that a running service works. Two signals, each a check run inside the service: `readiness` (it can take work now; failing it only withholds work) and `liveness` (it is alive at all; failing it means restart it). `combined` is the one check for a runtime with a single health signal (a compose `healthcheck`), covering both; a reader with two signals ignores it, and a reader with one renders nothing when it is absent, so the image’s own check stands. A third, `answers`, runs outside it: a client proving the service answers on its ports, which a reader runs as a test after a deploy, never as a probe. `stop-timeout` bounds how long a clean stop may take. The project-level pair applies to every `kind: service` artifact in org.projectfile.artifacts, so a shared include can declare an image family’s checks once; `artifacts.<name>` overrides either signal for one artifact. A reader MUST NOT treat a failing readiness check as a reason to restart, and MUST NOT run a liveness check that is absent: no liveness check means the program is trusted to exit on its own when it breaks.",
 
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "combined": { "$ref": "#/$defs/check" },
     "readiness": { "$ref": "#/$defs/check" },
     "liveness": { "$ref": "#/$defs/check" },
     "answers": { "$ref": "#/$defs/client" },
@@ -21,6 +22,7 @@
         "additionalProperties": false,
         "minProperties": 1,
         "properties": {
+          "combined": { "$ref": "#/$defs/check" },
           "readiness": { "$ref": "#/$defs/check" },
           "liveness": { "$ref": "#/$defs/check" },
           "answers": { "$ref": "#/$defs/client" },
