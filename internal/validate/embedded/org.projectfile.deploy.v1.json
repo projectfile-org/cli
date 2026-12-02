@@ -156,7 +156,7 @@
     "capability": {
       "type": "string",
       "pattern": "^(unit:[a-z0-9][a-z0-9-]*|[a-z][a-z0-9-]*)$",
-      "description": "What kind of thing is needed, never which product. Open vocabulary; the first set: `relational-database`, `key-value-cache`, `object-store`, `message-queue`, `internet` (may call out at all). `unit:<name>` names another unit of the same deployment. A reader MAY meet a capability by running a provider of its own choosing; which product provides it is that reader’s option, never declared here."
+      "description": "What kind of thing is needed, never which product. Open vocabulary; the first set: `relational-database`, `key-value-cache`, `object-store`, `message-queue`, `internet` (may call out at all). `unit:<name>` names another unit of the same deployment. A reader MAY meet a capability by running a provider of its own choosing, or by binding an address the operator gives; which product provides it is that reader’s option, never declared here. A provider announces the capability in its artifact port’s `provides`."
     },
 
     "need": {
@@ -169,6 +169,11 @@
           "required": ["is"],
           "properties": {
             "is": { "$ref": "#/$defs/capability" },
+            "speaks": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The application protocol the unit dials (`resp`, `postgresql`, `mysql`, `s3`), the word an artifact port’s `speaks` uses. A provider fits when one of its ports provides `is` and speaks this; any product that does fits. Absent means any provider of the capability fits."
+            },
             "fills": {
               "type": "object",
               "minProperties": 1,
