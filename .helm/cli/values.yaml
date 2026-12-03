@@ -10,7 +10,7 @@ projectfile:
   component: cli
   image:
     repository: docker.io/damianbuho/projectfile-cli
-    tag: 3.8.0
+    tag: 3.9.0
     digest: ""
   shape: singleton
   size: small
