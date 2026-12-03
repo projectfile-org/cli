@@ -66,6 +66,13 @@
           "enum": ["nano", "micro", "tiny", "small", "medium", "large", "xlarge", "2xlarge"],
           "description": "A named size class, never cores and bytes. Each class is a CPU and memory ceiling a reader turns into its own limits: `nano` ¼ core and 128 MiB, `micro` ½ core and 256 MiB, `tiny` ½ core and 512 MiB, `small` 1 core and 1 GiB, `medium` 2 cores and 2 GiB, `large` 2 cores and 4 GiB, `xlarge` 4 cores and 8 GiB, `2xlarge` 8 cores and 16 GiB. Absent means the reader’s default class."
         },
+        "env": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "additionalProperties": { "type": "string" },
+          "description": "Environment variables this unit’s container receives, by name, beside what its artifact’s settings deliver. Every reader renders them, so a configuration overlay (`dev`) sets a value once for compose and Helm alike. Never a secret: a reader writes the value in plain text. A name an artifact setting also delivers MUST fail."
+        },
         "keeps": {
           "type": "object",
           "minProperties": 1,
