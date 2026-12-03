@@ -149,10 +149,24 @@
           "type": "string",
           "minLength": 1,
           "description": "The public name it is served under, usually an expression over deployment values (`${domain}`). Only with `to: everyone` or `to: operators`, and only for a port that `speaks` a protocol with names in it (`http`)."
+        },
+        "on": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The port number the world dials, when it differs from the artifact’s own (SMTP on `25` in front of a container port `20025`). Only with `to: everyone` or `to: peers` and without `at`; absent, the world dials the artifact’s port."
         }
       },
-      "if": { "required": ["at"] },
-      "then": { "properties": { "to": { "enum": ["everyone", "operators"] } } }
+      "allOf": [
+        {
+          "if": { "required": ["at"] },
+          "then": { "properties": { "to": { "enum": ["everyone", "operators"] } } }
+        },
+        {
+          "if": { "required": ["on"] },
+          "then": { "properties": { "to": { "enum": ["everyone", "peers"] } }, "not": { "required": ["at"] } }
+        }
+      ]
     },
 
     "capability": {
