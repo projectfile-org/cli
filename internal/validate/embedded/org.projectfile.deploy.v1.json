@@ -182,6 +182,10 @@
               "type": "boolean",
               "description": "When true, the unit also runs with this need unmet, on a store of its own (an embedded database). A reader that binds nothing to it drops the need: no provider starts and no address is required. Absent means false."
             },
+            "dedicated": {
+              "type": "boolean",
+              "description": "When true, a provider a reader starts for this need serves this need alone, never shared with another need bound to the same provider (a job queue kept apart from a cache). Absent means false: needs bound to one provider may share its instance."
+            },
             "fills": {
               "type": "object",
               "minProperties": 1,
