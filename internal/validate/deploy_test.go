@@ -93,6 +93,13 @@ func TestDeployReferencesRefuseEachBrokenName(t *testing.T) {
 			want:   `org.projectfile.deploy.default.forge.needs.records.fills.host: artifact "forgejo" has no setting "db-hostname"`,
 		},
 		{
+			name: "protocol fill names no setting",
+			mutate: func(doc map[string]any) {
+				at(doc, "deploy.default.forge.needs.records.fills")["protocol"] = map[string]any{"setting": "db-flavour", "as": map[string]any{"postgresql": "postgres"}}
+			},
+			want: `org.projectfile.deploy.default.forge.needs.records.fills.protocol: artifact "forgejo" has no setting "db-flavour"`,
+		},
+		{
 			name: "health override names no artifact",
 			mutate: func(doc map[string]any) {
 				at(doc, "health.artifacts")["wireguard"] = map[string]any{"liveness": map[string]any{keyCommand: []any{"true"}}}

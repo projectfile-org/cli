@@ -166,6 +166,9 @@ func needReferences(at, runs string, artifact, units, unit map[string]any) []str
 		fills, _ := body["fills"].(map[string]any)
 		for _, part := range sortedKeys(fills) {
 			setting, _ := fills[part].(string)
+			if object, ok := fills[part].(map[string]any); ok {
+				setting, _ = object["setting"].(string)
+			}
 			if _, found := settings[setting]; !found {
 				out = append(out, fmt.Sprintf("%s.needs.%s.fills.%s: artifact %q has no setting %q", at, need, part, runs, setting))
 			}

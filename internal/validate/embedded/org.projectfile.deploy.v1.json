@@ -12,6 +12,8 @@
   "$defs": {
     "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
 
+    "protocol": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+
     "coordinates": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+/[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
@@ -170,16 +172,44 @@
           "properties": {
             "is": { "$ref": "#/$defs/capability" },
             "speaks": {
-              "type": "string",
-              "pattern": "^[a-z0-9][a-z0-9-]*$",
-              "description": "The application protocol the unit dials (`resp`, `postgresql`, `mysql`, `s3`), the word an artifact port’s `speaks` uses. A provider fits when one of its ports provides `is` and speaks this; any product that does fits. Absent means any provider of the capability fits."
+              "description": "The application protocol the unit dials (`resp`, `postgresql`, `mysql`, `s3`), the word an artifact port’s `speaks` uses. A provider fits when one of its ports provides `is` and speaks this; any product that does fits. A list names every protocol the unit can dial, most preferred first: the reader binds the first one it has a provider for. Absent means any provider of the capability fits.",
+              "oneOf": [
+                { "$ref": "#/$defs/protocol" },
+                { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/protocol" } }
+              ]
+            },
+            "optional": {
+              "type": "boolean",
+              "description": "When true, the unit also runs with this need unmet, on a store of its own (an embedded database). A reader that binds nothing to it drops the need: no provider starts and no address is required. Absent means false."
             },
             "fills": {
               "type": "object",
               "minProperties": 1,
               "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
               "additionalProperties": { "$ref": "#/$defs/name" },
-              "description": "Which of the artifact’s `settings` receives each part of what the reader provides, keyed by part (`url`, `host`, `port`, `username`, `password`, `database`). The setting’s own `secret` flag says how the value is delivered."
+              "properties": {
+                "protocol": {
+                  "description": "The setting that receives the protocol the reader bound, by its `speaks` word. The object form maps a word to the value the artifact expects (`{setting: db-type, as: {postgresql: postgres}}`); an unmapped word passes as is.",
+                  "oneOf": [
+                    { "$ref": "#/$defs/name" },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["setting"],
+                      "properties": {
+                        "setting": { "$ref": "#/$defs/name" },
+                        "as": {
+                          "type": "object",
+                          "minProperties": 1,
+                          "propertyNames": { "$ref": "#/$defs/protocol" },
+                          "additionalProperties": { "type": "string", "minLength": 1 }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "description": "Which of the artifact’s `settings` receives each part of what the reader provides, keyed by part (`url`, `host`, `port`, `username`, `password`, `database`, `protocol`). A `url` is `<protocol>://<username>:<password>@<host>:<port>/<database>` and always reaches the unit as a secret. Otherwise the setting’s own `secret` flag says how the value is delivered."
             }
           }
         }
