@@ -66,6 +66,12 @@
           "enum": ["nano", "micro", "tiny", "small", "medium", "large", "xlarge", "2xlarge"],
           "description": "A named size class, never cores and bytes. Each class is a CPU and memory ceiling a reader turns into its own limits: `nano` ¼ core and 128 MiB, `micro` ½ core and 256 MiB, `tiny` ½ core and 512 MiB, `small` 1 core and 1 GiB, `medium` 2 cores and 2 GiB, `large` 2 cores and 4 GiB, `xlarge` 4 cores and 8 GiB, `2xlarge` 8 cores and 16 GiB. Absent means the reader’s default class."
         },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "The command this unit runs instead of its artifact’s default, so several units run one artifact in different roles (a web server and its queue workers). Absent means the artifact’s own default command."
+        },
         "env": {
           "type": "object",
           "minProperties": 1,
@@ -111,7 +117,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["at"],
-      "description": "One thing a unit keeps: where it lives and what losing it costs. Exactly one of `worth` and `backup`.",
+      "description": "One thing a unit keeps: where it lives and what losing it costs. Exactly one of `worth`, `backup` and `from`.",
       "properties": {
         "at": {
           "type": "string",
@@ -133,9 +139,18 @@
             "elsewhere": { "type": "boolean", "default": false, "description": "At least one copy lives on a machine other than the one the unit runs on." },
             "prove-restore": { "$ref": "#/$defs/duration", "description": "How often a copy is restored into scratch space to prove it works. Absent means never proven, which a reader SHOULD warn about." }
           }
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*$",
+          "description": "Another unit’s keep in the same configuration, as `<unit>.<keep>`, mounted here as well: one store two units share (static files an app writes and a web server serves). The owning unit’s keep carries the norm. A reader that cannot share one store between two units MUST fail."
+        },
+        "read-only": {
+          "type": "boolean",
+          "description": "When true, this unit only reads the store. Absent means false."
         }
       },
-      "oneOf": [{ "required": ["worth"] }, { "required": ["backup"] }]
+      "oneOf": [{ "required": ["worth"] }, { "required": ["backup"] }, { "required": ["from"] }]
     },
 
     "offer": {

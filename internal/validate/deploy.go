@@ -91,6 +91,7 @@ func unitReferences(artifacts, units map[string]any) []string {
 		runs, _ := body["runs"].(string)
 		artifact, declared := artifacts[runs].(map[string]any)
 		genlog.Debug("deploy reference check", "unit", unit, "runs", runs, "declared", declared)
+		out = append(out, keepReferences(unit, units, body)...)
 		switch {
 		case runs == "":
 			continue
@@ -128,6 +129,34 @@ func offerReferences(at, runs string, artifact, unit map[string]any) []string {
 		}
 		if _, public := body["at"]; public && speaks != "http" {
 			out = append(out, fmt.Sprintf("%s.offers.%s.at: port %q of artifact %q speaks %q, a public name needs speaks: http", at, offer, port, runs, speaks))
+		}
+	}
+	return out
+}
+
+// keepReferences checks each shared keep names an owned keep of another unit in the same configuration.
+func keepReferences(at string, units, unit map[string]any) []string {
+	keeps, _ := unit["keeps"].(map[string]any)
+	var out []string
+	for _, keep := range sortedKeys(keeps) {
+		body, _ := keeps[keep].(map[string]any)
+		from, shared := body["from"].(string)
+		if !shared {
+			continue
+		}
+		owner, name, _ := strings.Cut(from, ".")
+		target, _ := units[owner].(map[string]any)
+		owned, _ := target["keeps"].(map[string]any)
+		source, found := owned[name].(map[string]any)
+		_, chained := source["from"]
+		genlog.Debug("deploy shared keep check", "unit", at, "keep", keep, "from", from, "found", found, "chained", chained)
+		switch {
+		case owner == at:
+			out = append(out, fmt.Sprintf("%s.keeps.%s.from: %q is this unit’s own keep", at, keep, from))
+		case !found:
+			out = append(out, fmt.Sprintf("%s.keeps.%s.from: unit %q keeps no %q in this configuration", at, keep, owner, name))
+		case chained:
+			out = append(out, fmt.Sprintf("%s.keeps.%s.from: %q is itself shared, name its owner", at, keep, from))
 		}
 	}
 	return out

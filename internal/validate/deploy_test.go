@@ -16,6 +16,12 @@ import (
 	"projectfile.org/projectfile/cli/v3/internal/validate"
 )
 
+const (
+	cachePath = "/app/cache"
+	cacheData = "cache.data"
+	keepCache = "cache"
+)
+
 // deployDoc loads the merged specification fixture, a document whose every deploy reference resolves.
 func deployDoc(t *testing.T) map[string]any {
 	t.Helper()
@@ -33,6 +39,11 @@ func at(doc map[string]any, dotted string) map[string]any {
 		node = node[key].(map[string]any)
 	}
 	return node
+}
+
+// sharedCache is a keeps map holding one keep shared from another unit's keep.
+func sharedCache(from string) map[string]any {
+	return map[string]any{keepCache: map[string]any{"at": cachePath, "from": from}}
 }
 
 func TestDeployReferencesPassTheSpecificationFixture(t *testing.T) {
@@ -100,6 +111,28 @@ func TestDeployReferencesRefuseEachBrokenName(t *testing.T) {
 			want: `org.projectfile.deploy.default.forge.needs.records.fills.protocol: artifact "forgejo" has no setting "db-flavour"`,
 		},
 		{
+			name: "shared keep names no keep",
+			mutate: func(doc map[string]any) {
+				at(doc, "deploy.default.site")["keeps"] = sharedCache("cache.nothing")
+			},
+			want: `org.projectfile.deploy.default.site.keeps.cache.from: unit "cache" keeps no "nothing" in this configuration`,
+		},
+		{
+			name: "shared keep names the unit's own keep",
+			mutate: func(doc map[string]any) {
+				at(doc, "deploy.default.cache.keeps")["mirror"] = sharedCache(cacheData)[keepCache]
+			},
+			want: `org.projectfile.deploy.default.cache.keeps.mirror.from: "cache.data" is this unit’s own keep`,
+		},
+		{
+			name: "shared keep names another shared keep",
+			mutate: func(doc map[string]any) {
+				at(doc, "deploy.default.site")["keeps"] = sharedCache(cacheData)
+				at(doc, "deploy.default.database")["keeps"] = sharedCache("site.cache")
+			},
+			want: `org.projectfile.deploy.default.database.keeps.cache.from: "site.cache" is itself shared, name its owner`,
+		},
+		{
 			name: "health override names no artifact",
 			mutate: func(doc map[string]any) {
 				at(doc, "health.artifacts")["wireguard"] = map[string]any{"liveness": map[string]any{keyCommand: []any{"true"}}}
@@ -113,6 +146,15 @@ func TestDeployReferencesRefuseEachBrokenName(t *testing.T) {
 			assert.Equal(t, []string{tc.want}, validate.DeployReferences(doc))
 		})
 	}
+}
+
+func TestDeployReferencesAcceptAKeepSharedFromItsOwner(t *testing.T) {
+	doc := deployDoc(t)
+	keeps := sharedCache(cacheData)
+	keeps[keepCache].(map[string]any)["read-only"] = true
+	at(doc, "deploy.default.site")["keeps"] = keeps
+	assert.Empty(t, validate.DeployReferences(doc))
+	require.NoError(t, validate.Namespaces(doc))
 }
 
 func TestDeployReferencesAcceptAPortedArtifactOfAnyKind(t *testing.T) {
