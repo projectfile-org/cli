@@ -214,6 +214,11 @@
                 { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/protocol" } }
               ]
             },
+            "at": {
+              "type": "string",
+              "pattern": "^/",
+              "description": "The directory of type `is` this unit requires, by its absolute path inside the unit: the reader mounts there, read-only, the provider’s artifact `shares` entry that provides `is` (this unit’s own directory when the share names `clients`). Absent means the unit reads no directory from the provider."
+            },
             "optional": {
               "type": "boolean",
               "description": "When true, the unit also runs with this need unmet, on a store of its own (an embedded database). A reader that binds nothing to it drops the need: no provider starts and no address is required. Absent means false."

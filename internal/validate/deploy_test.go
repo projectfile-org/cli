@@ -212,6 +212,21 @@ func TestNamespacesStopTimeoutIsATimeDuration(t *testing.T) {
 	}
 }
 
+func TestNamespacesNeedAtIsAnAbsolutePath(t *testing.T) {
+	for _, ok := range []string{"/", "/app/.i2p/netDb"} {
+		doc := deployDoc(t)
+		at(doc, "deploy.default.prune")["needs"] = map[string]any{"netdb": map[string]any{"is": "i2p-netdb", "at": ok}}
+		require.NoError(t, validate.Namespaces(doc), ok)
+	}
+	for _, bad := range []string{"", "netDb", "./netDb"} {
+		doc := deployDoc(t)
+		at(doc, "deploy.default.prune")["needs"] = map[string]any{"netdb": map[string]any{"is": "i2p-netdb", "at": bad}}
+		err := validate.Namespaces(doc)
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "/org/projectfile/deploy/default/prune/needs/netdb", bad)
+	}
+}
+
 const keyStopTimeout = "stop-timeout"
 
 // keyCommand is the field every health check carries.
