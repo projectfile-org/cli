@@ -10,8 +10,8 @@ apiVersion: v2
 name: cli
 description: pf-cli is the CLI for reading, writing and validating projectfiles
 type: application
-version: 3.12.1
-appVersion: 3.12.1
+version: 3.12.2
+appVersion: 3.12.2
 kubeVersion: '>=1.30.0-0'
 sources:
   - https://kiota.ch/projectfile/cli
@@ -31,5 +31,5 @@ dependencies:
 annotations:
   artifacthub.io/images: |
     - name: cli
-      image: docker.io/damianbuho/projectfile-cli:3.12.1
+      image: docker.io/damianbuho/projectfile-cli:3.12.2
   artifacthub.io/license: MIT
