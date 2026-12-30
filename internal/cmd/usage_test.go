@@ -94,8 +94,7 @@ func TestArityErrorsNameCommandShapeAndFix(t *testing.T) {
 // must surface as *usageError, like the other usage mistakes (see Execute).
 func TestArityErrorsAreUsageClass(t *testing.T) {
 	_, err := runRootCmd(t, "set")
-	var ue *usageError
-	if !errors.As(err, &ue) {
+	if _, ok := errors.AsType[*usageError](err); !ok {
 		t.Fatalf("arity error is %T, want *usageError (exit 2)", err)
 	}
 }
@@ -117,8 +116,7 @@ func TestFlagErrorsNameCommandAndFix(t *testing.T) {
 			t.Errorf("%v: got %v, want %q", tc.args, err, tc.want)
 			continue
 		}
-		var ue *usageError
-		if !errors.As(err, &ue) {
+		if _, ok := errors.AsType[*usageError](err); !ok {
 			t.Errorf("%v: flag error is %T, want *usageError (exit 2)", tc.args, err)
 		}
 	}

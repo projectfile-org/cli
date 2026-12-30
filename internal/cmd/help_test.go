@@ -116,7 +116,7 @@ func TestHelpGroupsCommandsAlphabetically(t *testing.T) {
 // groupCommands extracts the command names from one rendered help group.
 func groupCommands(block string) []string {
 	var names []string
-	for _, line := range strings.Split(block, "\n") {
+	for line := range strings.SplitSeq(block, "\n") {
 		name := strings.TrimSpace(line)
 		if name == "" || !strings.HasPrefix(line, "   ") {
 			continue

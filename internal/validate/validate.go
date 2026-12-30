@@ -119,7 +119,7 @@ func namespaceResources(resources map[string][]byte) ([]byte, error) {
 		}
 		resources[schemaBase+name] = data
 		node := root
-		for _, segment := range strings.Split(strings.TrimSuffix(name, ".v1.json"), ".") {
+		for segment := range strings.SplitSeq(strings.TrimSuffix(name, ".v1.json"), ".") {
 			props, _ := node["properties"].(map[string]any)
 			if props == nil {
 				props = map[string]any{}
@@ -208,8 +208,7 @@ func (r *ecmaRegexp) String() string { return r.src }
 // (which should pretty-print failures and exit 1) from "validation itself
 // failed" (which is an internal error).
 func AsValidationError(err error) (*jsonschema.ValidationError, bool) {
-	var ve *jsonschema.ValidationError
-	if errors.As(err, &ve) {
+	if ve, ok := errors.AsType[*jsonschema.ValidationError](err); ok {
 		return ve, true
 	}
 	return nil, false

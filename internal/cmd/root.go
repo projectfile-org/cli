@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -195,11 +196,8 @@ func docLinks() (docs, issues string) {
 		if l.Type != linkTypeSourceCode || docs != "" {
 			continue
 		}
-		for _, t := range l.Tags {
-			if t == "public" {
-				docs = l.URL
-				break
-			}
+		if slices.Contains(l.Tags, "public") {
+			docs = l.URL
 		}
 	}
 	if docs == "" {

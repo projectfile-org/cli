@@ -253,7 +253,7 @@ func renderView(m sectionModel) string {
 // prompt glyph on the value line below.
 func focusedLabels(m sectionModel) []string {
 	var got []string
-	for _, line := range strings.Split(ansiRe.ReplaceAllString(renderView(m), ""), "\n") {
+	for line := range strings.SplitSeq(ansiRe.ReplaceAllString(renderView(m), ""), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, ">") && strings.HasSuffix(trimmed, ":") {
 			got = append(got, strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(trimmed, ">"), ":")))

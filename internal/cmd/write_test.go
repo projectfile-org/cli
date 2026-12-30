@@ -45,7 +45,7 @@ func TestWriteProjectfileKeepsTheFold(t *testing.T) {
 	out, err := os.ReadFile(path)
 	require.NoError(t, err)
 	longest := 0
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if len(line) > longest {
 			longest = len(line)
 		}
@@ -77,7 +77,7 @@ func TestRefoldFoldedBlocksKeepsParagraphBreaks(t *testing.T) {
 	out, changed := refoldFoldedBlocks(in)
 	require.True(t, changed)
 	assert.Equal(t, 1, strings.Count(out, "\n\n"), "the paragraph break must survive:\n%s", out)
-	for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimRight(out, "\n"), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
@@ -94,7 +94,7 @@ func TestRefoldFoldedBlocksWrapsTheLongLine(t *testing.T) {
 	in := "a:\n  b: >-\n    " + strings.Repeat("word ", 40) + "\n"
 	out, changed := refoldFoldedBlocks(in)
 	require.True(t, changed)
-	for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimRight(out, "\n"), "\n") {
 		assert.LessOrEqual(t, len(line), yamlLineWidth, "line too long: %q", line)
 	}
 	assert.Equal(t,

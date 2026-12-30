@@ -35,7 +35,7 @@ func deployDoc(t *testing.T) map[string]any {
 // at walks a dotted path below org.projectfile and returns the mapping there.
 func at(doc map[string]any, dotted string) map[string]any {
 	node := doc["org"].(map[string]any)["projectfile"].(map[string]any)
-	for _, key := range strings.Split(dotted, ".") {
+	for key := range strings.SplitSeq(dotted, ".") {
 		node = node[key].(map[string]any)
 	}
 	return node
